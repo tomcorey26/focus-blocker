@@ -20,20 +20,34 @@ npm link
 
 This will install the `focus` command globally on your system.
 
+### macOS: install the helper (once)
+
+```bash
+focus install
+```
+
+This copies [`helper/focus-helper.sh`](helper/focus-helper.sh) to `/Library/PrivilegedHelperTools/dev.focus-blocker.helper`, owned by root. It's a short shell script, so read it before you install it. Run `focus install` again whenever you update focus-blocker, and `focus uninstall` to remove it.
+
+On macOS, run every `focus` command **without** `sudo`. It asks for your password when it needs root.
+
 ## Usage
 
 ### Block websites for a duration
 
 ```bash
 # Block default sites for 30 minutes
-sudo focus block 30m
+focus block 30m
 
 # Block specific sites for 2 hours
-sudo focus block 2h -s reddit.com twitter.com youtube.com
+focus block 2h -s reddit.com twitter.com youtube.com
 
 # Block sites using a profile for 1 hour 30 minutes
-sudo focus block 1h30m -p work
+focus block 1h30m -p work
 ```
+
+On Linux and Windows, put `sudo` in front of `block` and `stop`.
+
+Blocking a site also blocks its alias domains and common subdomains, so `twitter.com` covers `x.com` and `mobile.twitter.com`, and `reddit.com` covers `old.reddit.com`.
 
 Time formats supported:
 - `30m` - 30 minutes
@@ -44,7 +58,7 @@ Time formats supported:
 ### Stop blocking (unblock early)
 
 ```bash
-sudo focus stop
+focus stop
 ```
 
 ### Check status
@@ -109,9 +123,9 @@ The configuration file is stored at `~/.focus-blocker.json` and looks like:
 
 ## Important Notes
 
-1. **Requires sudo**: This tool modifies your system's hosts file (`/etc/hosts` on Unix-like systems), which requires administrator privileges.
+1. **Requires admin rights**: This tool modifies your system's hosts file (`/etc/hosts` on Unix-like systems), which needs root.
 
-2. **Auto-unblock**: When the time expires, the sites unblock automatically. On macOS this is handled by a launchd job (`/Library/LaunchDaemons/dev.focus-blocker.unblock.plist`) that checks every 30 seconds and at startup, so you can close the terminal or reboot. It removes itself once the session ends. On Linux and Windows you still need to keep the terminal open. You can always unblock early with `sudo focus stop`.
+2. **Auto-unblock**: When the time expires, the sites unblock automatically. On macOS a launchd job (`/Library/LaunchDaemons/dev.focus-blocker.unblock.plist`) runs the helper every 30 seconds and at startup, so you can close the terminal or reboot. It removes itself once the session ends, up to 30 seconds late. On Linux and Windows you still need to keep the terminal open. You can always unblock early with `focus stop`.
 
 3. **DNS Cache**: The tool automatically flushes your DNS cache after blocking/unblocking to ensure changes take effect immediately.
 
@@ -121,11 +135,23 @@ The configuration file is stored at `~/.focus-blocker.json` and looks like:
 
 The tool works by adding entries to your system's hosts file that redirect blocked domains to `127.0.0.1` (localhost). This prevents your computer from accessing these websites. When the blocking period ends or you run the stop command, these entries are removed.
 
+## Security (macOS)
+
+Only the root-owned helper script runs as root. Node, this repo and `node_modules` never do, so nothing your user account can change is ever run with root rights:
+
+- `focus` refuses to run under `sudo`, and calls `sudo <helper>` only for the step that edits `/etc/hosts`.
+- The helper and its folder must be owned by root and not writable by anyone else. `focus` checks this before every call.
+- The helper takes no paths or settings from the caller or the environment. It accepts only `block`, `unblock` and `auto-unblock`, checks every hostname against a strict pattern, and refuses end times in the past or more than 7 days away.
+- The launchd job runs `/bin/sh` with the helper and a fixed end time, nothing else.
+
+On Linux and Windows, `sudo focus` still runs Node as root.
+
 ## Troubleshooting
 
-- **Permission Denied**: Make sure to run blocking commands with `sudo`
+- **Helper not installed**: On macOS, run `focus install`
+- **Permission Denied**: On Linux and Windows, run blocking commands with `sudo`
 - **Sites Still Accessible**: Clear your browser cache or restart your browser
-- **Auto-unblock Not Working**: On macOS, check the job with `sudo launchctl print system/dev.focus-blocker.unblock`. On Linux and Windows, keep the terminal open. Either way, `sudo focus stop` unblocks manually.
+- **Auto-unblock Not Working**: On macOS, check the job with `sudo launchctl print system/dev.focus-blocker.unblock`. On Linux and Windows, keep the terminal open. Either way, `focus stop` unblocks manually.
 
 ## License
 
