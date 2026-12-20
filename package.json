@@ -1,0 +1,21 @@
+{
+  "name": "focus-blocker",
+  "version": "1.0.0",
+  "description": "CLI tool to temporarily block distracting websites",
+  "main": "index.js",
+  "bin": {
+    "focus": "./index.js"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": ["focus", "productivity", "website-blocker", "cli"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "commander": "^11.1.0",
+    "chalk": "^5.3.0",
+    "node-cron": "^3.0.3"
+  },
+  "type": "module"
+}
