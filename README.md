@@ -111,7 +111,7 @@ The configuration file is stored at `~/.focus-blocker.json` and looks like:
 
 1. **Requires sudo**: This tool modifies your system's hosts file (`/etc/hosts` on Unix-like systems), which requires administrator privileges.
 
-2. **Auto-unblock**: If you set a duration, the tool will automatically unblock the sites when the time expires. However, you need to keep the terminal open for auto-unblock to work. Alternatively, you can manually unblock with `sudo focus stop`.
+2. **Auto-unblock**: When the time expires, the sites unblock automatically. On macOS this is handled by a launchd job (`/Library/LaunchDaemons/dev.focus-blocker.unblock.plist`) that checks every 30 seconds and at startup, so you can close the terminal or reboot. It removes itself once the session ends. On Linux and Windows you still need to keep the terminal open. You can always unblock early with `sudo focus stop`.
 
 3. **DNS Cache**: The tool automatically flushes your DNS cache after blocking/unblocking to ensure changes take effect immediately.
 
@@ -125,7 +125,7 @@ The tool works by adding entries to your system's hosts file that redirect block
 
 - **Permission Denied**: Make sure to run blocking commands with `sudo`
 - **Sites Still Accessible**: Clear your browser cache or restart your browser
-- **Auto-unblock Not Working**: Make sure to keep the terminal open, or manually unblock with `sudo focus stop`
+- **Auto-unblock Not Working**: On macOS, check the job with `sudo launchctl print system/dev.focus-blocker.unblock`. On Linux and Windows, keep the terminal open. Either way, `sudo focus stop` unblocks manually.
 
 ## License
 

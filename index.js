@@ -5,6 +5,7 @@ import chalk from 'chalk';
 import { WebsiteBlocker } from './lib/blocker.js';
 import { ConfigManager } from './lib/config.js';
 import { parseTimeString, formatTimeRemaining } from './lib/utils.js';
+import { supportsScheduledUnblock, scheduleUnblock, cancelScheduledUnblock } from './lib/scheduler.js';
 import fs from 'fs/promises';
 import path from 'path';
 import os from 'os';
@@ -28,6 +29,7 @@ async function checkActiveBlock() {
       console.log(chalk.gray('Previous block session has expired. Cleaning up...'));
       await blocker.unblockWebsites();
       await blocker.clearState();
+      await cancelScheduledUnblock();
     }
   }
   return false;
@@ -104,6 +106,17 @@ profiles, or "focus config -e" to add or edit them.`)
       console.log(chalk.green(`✅ Websites blocked until ${endTime.toLocaleTimeString()}`));
       console.log(chalk.gray('Run "focus stop" to unblock early.'));
 
+      if (supportsScheduledUnblock()) {
+        try {
+          await scheduleUnblock(blocker.stateFile);
+          console.log(chalk.gray('Auto-unblock is scheduled. You can close this terminal.'));
+          return;
+        } catch (error) {
+          console.log(chalk.yellow(`⚠️  Could not schedule auto-unblock (${error.message}).`));
+          console.log(chalk.yellow('   Falling back to a timer in this terminal.'));
+        }
+      }
+
       setTimeout(async () => {
         await blocker.unblockWebsites();
         await blocker.clearState();
@@ -133,7 +146,8 @@ program
       
       await blocker.unblockWebsites();
       await blocker.clearState();
-      
+      await cancelScheduledUnblock();
+
       if (wasBlocking) {
         console.log(chalk.green('✅ Websites unblocked successfully!'));
       } else {
@@ -145,6 +159,18 @@ program
         console.log(chalk.yellow('Try running: sudo focus stop'));
       }
     }
+  });
+
+// Run by the launchd job, not by people. Unblocks once the session has ended.
+program
+  .command('auto-unblock', { hidden: true })
+  .action(async () => {
+    const state = await blocker.loadState();
+    if (state && new Date(state.endTime) > new Date()) return;
+
+    await blocker.unblockWebsites();
+    await blocker.clearState();
+    await cancelScheduledUnblock();
   });
 
 program
