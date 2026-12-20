@@ -33,7 +33,12 @@ sudo focus block 2h -s reddit.com twitter.com youtube.com
 
 # Block sites using a profile for 1 hour 30 minutes
 sudo focus block 1h30m -p work
+
+# Block the default profile, but leave Discord and LinkedIn open this time
+sudo focus block 2h -x discord.com linkedin.com
 ```
+
+`-x` / `--except` works with any profile or `-s` list. A main domain like `discord.com` also allows its aliases (`discord.gg`), while a subdomain like `old.reddit.com` allows just that one host.
 
 Time formats supported:
 - `30m` - 30 minutes

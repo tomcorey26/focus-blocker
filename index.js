@@ -2,7 +2,7 @@
 
 import { program } from 'commander';
 import chalk from 'chalk';
-import { WebsiteBlocker } from './lib/blocker.js';
+import { WebsiteBlocker, expandHostnames } from './lib/blocker.js';
 import { ConfigManager } from './lib/config.js';
 import { parseTimeString, formatTimeRemaining } from './lib/utils.js';
 import fs from 'fs/promises';
@@ -53,11 +53,13 @@ program
   .description('Block websites for specified duration (e.g., 30m, 2h, 1h30m)')
   .option('-s, --sites <sites...>', 'Websites to block (overrides config)')
   .option('-p, --profile <name>', 'Use a specific profile from config (run "focus list" to see profiles)')
+  .option('-x, --except <sites...>', 'Websites to leave unblocked this time (e.g. -x discord.com)')
   .addHelpText('after', `
 Examples:
   $ sudo focus block 30m                              Block default profile for 30 minutes
   $ sudo focus block 2h -p work                       Use the "work" profile for 2 hours
   $ sudo focus block 1h30m -s reddit.com twitter.com  Block specific sites for 1h30m
+  $ sudo focus block 2h -x discord.com linkedin.com   Block the default profile except these
 
 Profiles are defined in ~/.focus-blocker.json. Run "focus list" to see available
 profiles, or "focus config -e" to add or edit them.`)
@@ -96,9 +98,22 @@ profiles, or "focus config -e" to add or edit them.`)
 
       console.log(chalk.cyan('🚀 Starting focus session...'));
       console.log(chalk.gray(`Duration: ${duration}`));
-      console.log(chalk.gray(`Blocking: ${websites.join(', ')}`));
+      const except = options.except || [];
+      if (except.length) {
+        // Drop sites that are fully allowed so the summary and state stay accurate.
+        websites = websites.filter(site => expandHostnames([site], except).length > 0);
+        if (websites.length === 0) {
+          console.log(chalk.red('❌ Every site is in --except, so there is nothing to block.'));
+          return;
+        }
+      }
 
-      await blocker.blockWebsites(websites);
+      console.log(chalk.gray(`Blocking: ${websites.join(', ')}`));
+      if (except.length) {
+        console.log(chalk.gray(`Allowing: ${except.join(', ')}`));
+      }
+
+      await blocker.blockWebsites(websites, except);
       await blocker.saveState(websites, endTime);
 
       console.log(chalk.green(`✅ Websites blocked until ${endTime.toLocaleTimeString()}`));
