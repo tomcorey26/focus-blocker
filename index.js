@@ -2,7 +2,7 @@
 
 import { program } from 'commander';
 import chalk from 'chalk';
-import { WebsiteBlocker, expandHostnames } from './lib/blocker.js';
+import { WebsiteBlocker, expandHostnames, normalizeSite, aliasGroup } from './lib/blocker.js';
 import { ConfigManager } from './lib/config.js';
 import { parseTimeString, formatTimeRemaining } from './lib/utils.js';
 import fs from 'fs/promises';
@@ -45,6 +45,8 @@ Examples:
   $ focus list                      Show available profiles
   $ focus config -e                 Edit profiles in ~/.focus-blocker.json
   $ sudo focus stop                 Unblock immediately
+  $ sudo focus perma add x.com      Block a site until you remove it
+  $ focus perma list                Show permanently blocked sites
 
 Run "focus block --help" for more on profiles and site options.`);
 
@@ -117,7 +119,7 @@ profiles, or "focus config -e" to add or edit them.`)
       await blocker.saveState(websites, endTime);
 
       console.log(chalk.green(`✅ Websites blocked until ${endTime.toLocaleTimeString()}`));
-      console.log(chalk.gray('Run "focus stop" to unblock early.'));
+      console.log(chalk.gray('Run "sudo focus stop" to unblock early.'));
 
       setTimeout(async () => {
         await blocker.unblockWebsites();
@@ -159,6 +161,96 @@ program
       if (error.message.includes('sudo')) {
         console.log(chalk.yellow('Try running: sudo focus stop'));
       }
+    }
+  });
+
+function printSudoHint(error, command) {
+  console.log(chalk.red(`❌ Error: ${error.message}`));
+  if (error.message.includes('sudo')) {
+    console.log(chalk.yellow(`Try running: sudo focus ${command}`));
+  }
+}
+
+const perma = program
+  .command('perma')
+  .description('Block sites permanently, until you remove them (not affected by "focus stop")');
+
+perma
+  .command('add <sites...>')
+  .description('Permanently block sites')
+  .action(async (sites) => {
+    try {
+      const current = await blocker.getPermanentSites();
+      const added = [];
+      for (const site of sites.map(normalizeSite).filter(Boolean)) {
+        if (!current.includes(site) && !added.includes(site)) added.push(site);
+      }
+      if (added.length === 0) {
+        console.log(chalk.gray('Those sites are already permanently blocked.'));
+        return;
+      }
+      await blocker.setPermanentSites([...current, ...added]);
+      console.log(chalk.green(`✅ Permanently blocked: ${added.join(', ')}`));
+      console.log(chalk.gray('Remove with "sudo focus perma remove <site>".'));
+    } catch (error) {
+      printSudoHint(error, `perma add ${sites.join(' ')}`);
+    }
+  });
+
+perma
+  .command('list')
+  .description('Show permanently blocked sites')
+  .action(async () => {
+    try {
+      const sites = await blocker.getPermanentSites();
+      if (sites.length === 0) {
+        console.log(chalk.gray('No sites are permanently blocked.'));
+        return;
+      }
+      console.log(chalk.cyan('Permanently blocked:\n'));
+      for (const site of sites) {
+        const aliases = aliasGroup(site).filter(d => d !== site);
+        const note = aliases.length ? chalk.gray(` (also ${aliases.join(', ')})`) : '';
+        console.log(`  ${site}${note}`);
+      }
+    } catch (error) {
+      console.log(chalk.red(`❌ Error: ${error.message}`));
+    }
+  });
+
+perma
+  .command('remove <sites...>')
+  .description('Stop permanently blocking sites (removing one domain frees its aliases too)')
+  .action(async (sites) => {
+    try {
+      const current = await blocker.getPermanentSites();
+      const freed = new Set(sites.flatMap(aliasGroup));
+      const removed = current.filter(site => freed.has(site));
+      if (removed.length === 0) {
+        console.log(chalk.gray('None of those sites are permanently blocked. Run "focus perma list" to see them.'));
+        return;
+      }
+      await blocker.setPermanentSites(current.filter(site => !freed.has(site)));
+      console.log(chalk.green(`✅ No longer permanently blocked: ${removed.join(', ')}`));
+    } catch (error) {
+      printSudoHint(error, `perma remove ${sites.join(' ')}`);
+    }
+  });
+
+perma
+  .command('clear')
+  .description('Remove every permanent block')
+  .action(async () => {
+    try {
+      const current = await blocker.getPermanentSites();
+      if (current.length === 0) {
+        console.log(chalk.gray('No sites are permanently blocked.'));
+        return;
+      }
+      await blocker.setPermanentSites([]);
+      console.log(chalk.green(`✅ Cleared ${current.length} permanent block${current.length === 1 ? '' : 's'}: ${current.join(', ')}`));
+    } catch (error) {
+      printSudoHint(error, 'perma clear');
     }
   });
 

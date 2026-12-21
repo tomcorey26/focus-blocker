@@ -52,6 +52,19 @@ Time formats supported:
 sudo focus stop
 ```
 
+### Permanent blocks
+
+Block sites until you remove them. Timed blocks, `focus stop` and `--except` never affect these.
+
+```bash
+sudo focus perma add tiktok.com instagram.com   # block permanently
+focus perma list                                # see what's permanently blocked
+sudo focus perma remove tiktok.com              # unblock one (or several)
+sudo focus perma clear                          # unblock all of them
+```
+
+Like timed blocks, `twitter.com` also covers `x.com`, and removing either one frees both.
+
 ### Check status
 
 ```bash
